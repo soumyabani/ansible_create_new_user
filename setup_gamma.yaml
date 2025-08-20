@@ -1,0 +1,59 @@
+---
+- name: Setting up gamma user on alpha and beta
+  hosts: myservers
+  become: yes
+  vars:
+    gamma_password: "{{ 'delta' | password_hash('sha512') }}"  
+
+  tasks:
+    - name: Creating the user gamma with password
+      user:
+        name: gamma
+        password: "{{ gamma_password }}"
+        shell: /bin/bash
+        create_home: yes
+
+    - name: Create .ssh directory for gamma
+      file:
+        path: /home/gamma/.ssh
+        state: directory
+        owner: gamma
+        group: gamma
+        mode: '0700'
+
+    - name: Copy gamma's public SSH key to destination
+      copy:
+        src: ./gamma.pub
+        dest: /home/gamma/.ssh/authorized_keys
+        owner: gamma
+        group: gamma
+        mode: '0600'
+
+    - name: Make sure /dandelion exists and gamma can use it
+      file:
+        path: /dandelion
+        state: directory
+        owner: gamma
+        group: gamma
+        mode: '0755'
+
+    - name: Permit only public key authentication in SSH
+      lineinfile:
+        path: /etc/ssh/sshd_config
+        regexp: '^PasswordAuthentication'
+        line: 'PasswordAuthentication no'
+        state: present
+        backup: yes
+
+    - name: Ensure PubkeyAuthentication is enabled
+      lineinfile:
+        path: /etc/ssh/sshd_config
+        regexp: '^PubkeyAuthentication'
+        line: 'PubkeyAuthentication yes'
+        state: present
+
+    - name: Restart SSH service
+      service:
+        name: sshd
+        state: restarted
+     
